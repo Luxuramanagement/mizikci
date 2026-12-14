@@ -1,0 +1,59 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' about:; base-uri 'none'; object-src 'none'; form-action 'self'"><title>Özel önizleme</title>
+<style>*{box-sizing:border-box}body{margin:0;color:#32232b;background:#f8f5ef;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:24px}main{width:min(100%,385px);text-align:center;min-width:0}
+svg{color:#874257}h1{font:normal clamp(2.6rem,8vw,3.55rem)/1.08 Georgia,serif;letter-spacing:-.045em;margin:21px 0 12px}i{color:#874257}p{margin:0 0 35px;font-size:15px;color:#5c5355}form{text-align:left}label{font-size:14px;font-weight:600}div{display:flex;align-items:center;border:1px solid #ac989b;background:#fffdfa;margin:7px 0 14px;border-radius:6px}input,button{background:transparent;font:inherit;color:inherit;border:0;min-height:52px;padding:0 14px}input{min-width:0;flex:1}button{cursor:pointer;font-size:14px;font-weight:600;color:#7b364c}button[type=submit]{width:100%;background:#482c37;color:white;border-radius:6px;font-size:16px}button[type=submit]:hover{background:#69374b}:focus-visible{outline:3px solid #aa5a71;outline-offset:2px}small{display:block;color:#972236;margin:0 0 12px}span{float:right;font-size:20px;line-height:1}</style></head>
+<body><main><svg aria-hidden="true" width="32" height="38" viewBox="0 0 32 38" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="15" width="24" height="19" rx="4"/><path d="M9 15V10a7 7 0 0114 0v5M16 23v4"/><circle cx="16" cy="23" r="1"/></svg><h1>Özel <i>önizleme</i></h1><p>Sunumu açmak için size iletilen şifreyi girin.</p>
+<form action="#" onsubmit="return false" method="post"><label for="pwd">Şifre</label><div><input id="pwd"  type="password" required maxlength="100" autocomplete="current-password" autocapitalize="none" spellcheck="false"><button type="button" id="toggle" aria-controls="pwd">Göster</button></div>
+<small hidden role="alert">Şifre hatalı veya dosya eksik.</small><button type="submit">Sunumu aç <span aria-hidden="true">→</span></button></form></main>
+<script>const p=document.getElementById("pwd");document.getElementById("toggle").onclick=function(){const hide=p.type==="text";p.type=hide?"password":"text";this.textContent=hide?"Göster":"Gizle"}</script><noscript>Dosyayı Chrome veya Safari tarayıcısında açın.</noscript><script>const salt="gdfy1n9A99aErVLgpduApw==",iv="wXML7XDeO2T3Womc";(function run(){
+ const form=document.querySelector('form'),warning=document.querySelector('small'),btn=form.querySelector('[type=submit]')
+ const bytes=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))
+ const text=b=>new TextDecoder().decode(b)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(!window.crypto?.subtle){warning.textContent='Bağlantıyı güncel bir tarayıcıda HTTPS üzerinden açın.';warning.hidden=false;return}
+  btn.disabled=true;btn.textContent='Açılıyor…';warning.hidden=true
+  let files
+  let dataReady=false
+  try{
+    const pwd=document.getElementById('pwd')
+    const r=await fetch('./view.bin',{cache:'no-store',credentials:'omit'})
+    if(!r.ok)throw Error()
+    const content=await r.arrayBuffer()
+    if(content.byteLength!==4823969)throw Error()
+    dataReady=true
+    const seed=await crypto.subtle.importKey('raw',new TextEncoder().encode(pwd.value),'PBKDF2',false,['deriveKey'])
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt:bytes(salt)},seed,{name:'AES-GCM',length:256},false,['decrypt'])
+    files=JSON.parse(text(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv)},key,content)))
+    pwd.value=''
+  }catch{
+    warning.textContent=dataReady?'Şifre hatalı. Lütfen tekrar deneyin.':'Sunum yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.';btn.disabled=false;btn.textContent='Sunumu aç';warning.hidden=false;return
+  }
+  const media={},pages={}
+  for(const [path,[type,b]] of Object.entries(files)){
+    if(path.startsWith('/assets/'))media[path.slice(1)]=URL.createObjectURL(new Blob([bytes(b)],{type}))
+    else pages[path.slice(1)]=text(bytes(b))
+  }
+  const frame=document.createElement('iframe');frame.title='Katalog sunumu'
+  frame.style='border:0;position:fixed;inset:0;width:100%;height:100%;background:#f8f5ef'
+  document.body.replaceChildren(frame)
+  document.body.style='display:block;padding:0;overflow:hidden'
+  window.go=function(path){
+    const [page,query='']=path.split('?')
+    if(!pages[page]||!page.endsWith('.html'))return
+    let html=pages[page]
+    html=html.replace(/<link rel="stylesheet" href="([^"?]+)[^"]*">/g,(m,f)=>'<style>'+pages[f]+'</style>')
+    html=html.replace(/<script src="([^"?]+)[^"]*"[^>]*><\/script>/g,(m,f)=>{
+      const code=pages[f].replace("location.pathname.split('/').pop()",JSON.stringify(page))
+       .replace('new URLSearchParams(location.search)','new URLSearchParams('+JSON.stringify(query)+')')
+       .replace("fetch('/products.json',{cache:'no-store'})","Promise.resolve(new Response("+JSON.stringify(pages['products.json'])+"))")
+       .replace('escape(p.images[i])','escape(assets[p.images[i]])')
+       .replace('img.src=p.images[0]','img.src=assets[p.images[0]]')
+      return '<script>'+code+'<\/script>'
+    })
+    for(const [file,url] of Object.entries(media))html=html.replaceAll(file,url)
+    const init='<script>const assets='+JSON.stringify(media)+';document.addEventListener("click",event=>{const el=event.target.closest("a");if(!el)return;const link=el.getAttribute("href")||"";if(/^[a-z]+[.]html/.test(link)){event.preventDefault();parent.go(link)}else if(link.startsWith("https://")){el.target="_blank";el.rel="noopener noreferrer"}});document.addEventListener("submit",event=>{if(event.target.getAttribute("action")==="/logout"){event.preventDefault();parent.location.reload()}})<\/script>'
+    frame.srcdoc=html.replace('</head>',init+'</head>')
+  }
+  setTimeout(()=>location.reload(),14400000);window.go('index.html')
+ }
+})();</script></body></html>
